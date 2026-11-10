@@ -3064,7 +3064,7 @@ Our implementation uses a Cuckoo hash table~\cite{CuckooHashing,CuckooHashingCon
 The contiguous layout of an open-addressed hash table allows \sketchmg to store the counters in a separate array that mirrors the hash table, with one counter per slot.
 Specifically, the counter corresponding to a key in the~$i${\nobreakdash-}th hash-table slot is stored at offset~$i$ in the counter array.
 Separating the counters in this way allows them to be encoded directly using \counterencodingabbrv, while the mirrored layout enables efficient access to a key's counter.
-To save space as the counter values evolve, \sketchmg adaptively retunues \counterencodingabbrv\ using the same procedure as \sketchcms and \sketchcs (described under the paragraph titled ``Adaptive Tuning'' in \Cref{sec:accommodating_skew}).
+To save space as the counter values evolve, \sketchmg adaptively retunes \counterencodingabbrv\ using the same mechanisms as \sketchcms and \sketchcs (described under ``Adaptive Tuning'' in \Cref{sec:accommodating_skew}), which operate independently of expansions and thus remain effective even when the sketch has a fixed number of counters.
 
 When hash collisions trigger cuckooing, an existing key may be relocated to a different slot in the hash table.
 To preserve mirroring, each key relocation must be accompanied by moving its corresponding counter.
@@ -3088,29 +3088,28 @@ The rightmost column of \Cref{tab:mg_performance_space_overhead} compares the sp
 As discussed earlier, inserting a key that is already tracked by MG simply increments its counter without increasing the estimation error.
 MG's estimation error grows through individual counter decrements triggered by global decrement operations.
 This observation motivates an expansion criterion different from those used by \sketchcms and \sketchcs.
-Whereas \sketchcms expands based on the total number of insertions and \sketchcs on the stream's~$\ell_2$-norm, \sketchmg should expand based on the total number of counter decrements, denoted by~$M$.
-Since each counter decrement can be charged to a distinct stream insertion, $M$ is at most the stream length~$N$, with equality possible when all inserted keys are distinct.
-As an optimization, our implementation accounts for decrements that reduce a key's count to zero in advance by counting admissions of untracked keys into the sketch.
-As discussed shortly, this mechanism provides stronger accuracy guarantees \mbox{under certain parameter choices}.
+Whereas \sketchcms expands based on the total number of insertions and \sketchcs on the stream's~$\ell_2$-norm, \sketchmg should expand based on the total number of counter decrements.
 
-We define a size function~$W(M)$ that prescribes how many counters \sketchmg should contain after~$M$ counter decrements.
+Rather than counting all counter decrements directly, our implementation employs a slightly different counting policy.
+It counts individual decrements that do not reduce a key's count to zero, which we call \emph{non-evicting counter decrements}, while counting admissions of untracked keys to account for the remaining decrements.
+We denote the resulting count by~$M$.
+Unlike expanding based on the total number of counter decrements, expanding based on~$M$ allows \sketchmg to support the full spectrum of accuracy--memory trade-offs, from compact approximate sketches to exact hash tables.
+In particular, when configured to expand with each increase in~$M$, \sketchmg grows upon each admission of an untracked key, avoiding counter decrements entirely and thereby tracking the exact frequency of each key.
+Since each non-evicting decrement or admission can be charged to a distinct stream insertion, $M$ is at most the stream length~$N$, with equality possible when all inserted keys are distinct.
+
+We define a size function~$W(M)$ that prescribes how many counters \sketchmg should contain after~$M$ non-evicting counter decrements and admissions.
 As in Sections~\ref{sec:accommodating_unknown_stream_lengths} and \ref{sec:cs}, we expose a wide range of accuracy--memory trade-offs by defining this size function as a sublinear power of the form~$W(M)=M^\alpha/\epsilon$.
 The parameter~$\epsilon$ determines \sketchmg's initial size of~$1/\epsilon$ counters.
-When~$\epsilon>1$, \sketchmg is initialized with one counter but delays its first expansion, trading estimation accuracy for a smaller memory footprint.
+\mbox{When~$\epsilon>1$}, \sketchmg is initialized with one counter but delays its first expansion, trading estimation accuracy for a smaller memory footprint.
 The parameter~$\alpha$ controls how quickly subsequent expansions occur as~$M$ increases.
 For~$0<\alpha<1$, \sketchmg doubles in size whenever~$M$ more than doubles.
 For~$\alpha=1$, it doubles in size whenever~$M$ doubles.
 Setting~$\alpha=0$ prevents expansion, causing \sketchmg to degenerate into a conventional fixed-size MG.
 
-\iftods
-Using sublinear power size functions (with~$0 \leq \alpha < 1$), \sketchmg achieves the same asymptotic accuracy--memory trade-off as \sketchcms and \sketchcs.
-\else
-When using sublinear power size functions (with~$0 \leq \alpha < 1$), \sketchmg achieves the same asymptotic accuracy--memory trade-off as \sketchcms and \sketchcs.
-\fi
-The following theorem, proven in Appendix~\ref{apx:upper_bounds_mg_normal}, formalizes this result:
+The following theorem, proven in Appendix~\ref{apx:upper_bounds_mg_normal}, provides error guarantees for different settings of~$\alpha$ and $\epsilon$:
 \begin{restatable}{theorem}{thmmgnormal}
     \label{thm:mg-normal} 
-    When using a sublinear power size function of the form~$W(M)=M^\alpha/\epsilon$ on a stream where a total of~$M$ counter decrements occur, \sketchmg provides an estimation error~$E(M)$ satisfying
+    When using a sublinear power size function of the form~$W(M)=M^\alpha/\epsilon$ on a stream where a total of~$M$ non-evicting counter decrements and admissions occur, \sketchmg provides an estimation error~$E(M)$ satisfying
     $$
     E(M) \leq  
     \begin{cases}
@@ -3125,18 +3124,19 @@ The following theorem, proven in Appendix~\ref{apx:upper_bounds_mg_normal}, form
 The first case of the theorem shows that when~$\alpha=0$, \sketchmg's error bounds match those of a conventional fixed-size MG, as~$M$ can equal~$N$ in the worst case.
 The second case shows that when~$0<\alpha<1$, \sketchmg achieves error bounds within a small constant factor (quantified shortly) of those of a clairvoyantly sized MG, despite not knowing in advance how large~$M$ will grow.
 Here, a clairvoyantly sized MG refers to one allocated upfront with~$W(M)$ counters, assuming prior knowledge of~$M$.
-When~$\alpha=1$ and~$\epsilon\leq1$ (the third case), \sketchmg trivially achieves zero additive error because it expands with every admission of a key\footnote{
-    This follows from our implementation accounting for counter decrements that reduce a key's count to zero in advance by counting admissions of untracked keys.
-    If counter decrements were instead counted only as they occurred, the additive error would grow logarithmically with~$M$, similarly to the fourth case of the theorem.
+When~$\alpha=1$ and~$\epsilon\leq1$ (the third case), \sketchmg achieves zero additive error because it expands with every admission of an untracked key\footnote{
+    This follows from our implementation expanding based on the number of non-evicting counter decrements and admissions of untracked keys.
+    If all counter decrements were instead counted directly, the additive error would grow logarithmically with~$M$, similarly to the fourth case of the theorem.
 }, effectively becoming a conventional hash table that stores every key and tracks its exact count.
-In contrast, when~$\alpha=1$ and~$\epsilon>1$, \sketchmg expands proportionally to the number of admissions and counter decrements but maintains too few counters to track every key.
+In contrast, when~$\alpha=1$ and~$\epsilon>1$, \sketchmg expands proportionally to the number of admissions and non-evicting counter decrements but maintains too few counters to track every key.
 One might expect this case to yield constant additive error by extrapolating the second case of \Cref{thm:mg-normal} to~$\alpha=1$.
 However, as with \sketchcms and \sketchcs, the additive error instead grows logarithmically, as shown by the fourth case of the theorem.
-The memory footprint lower bound in \Cref{thm:sketch_expandability_special_case} establishes that this trade-off is inherent to dynamically expandable~sketches.
+Intuitively, this is because global decrement operations continue to occur as long as \sketchmg cannot track all keys, although their frequency decreases exponentially as the sketch expands.
+The memory footprint lower bound in \Cref{thm:sketch_expandability_special_case} establishes that this trade-off is inherent to dynamically expandable sketches.
 
 Similarly to \sketchcms and \sketchcs, \sketchmg defaults to~$\alpha=0.5$ in its size function to balance estimation error and memory footprint, making both scale as~$O(\sqrt{M})$.
-Since~$M$ is bounded above by the stream length~$N$, practitioners can control the worst-case scaling of \sketchmg's error and memory by substituting~$N$ for~$M$ in \Cref{thm:mg-normal} and tuning the parameters~$\alpha$ and~$\epsilon$.
-At runtime, \sketchmg tracks the actual number of counter decrements~$M$, allowing it to report a tighter bound on the accumulated estimation error.
+Since~$M$ is upper bounded by the stream length~$N$, practitioners can control the worst-case scaling of \sketchmg's error and memory by substituting~$N$ for~$M$ in \Cref{thm:mg-normal} and tuning the parameters~$\alpha$ and~$\epsilon$.
+At runtime, \sketchmg tracks the actual number of non-evicting counter decrements and admissions~$M$, allowing it to report a tighter bound on the accumulated estimation error.
 
 \textbf{Fine-Grained Expansions.}
 Unlike \sketchcms and \sketchcs, which expand by doubling the size of their arrays, \sketchmg can expand by factors smaller than~2.
@@ -3151,26 +3151,27 @@ Each expansion is triggered whenever the size function~$W(M)$ exceeds the hash t
 Alternative techniques for fine-grained hash table expansion, such as linear hashing~\cite{LinearHashing,VirtualHashing} or stretching~\cite{Zeno}, are also applicable.
 
 Although this scheme rebuilds the sketch four times as often, it yields smaller constant factors in \sketchmg's error bounds compared with \sketchcms and \sketchcs.
-In particular, when~$\alpha=1$ in \Cref{thm:mg-normal}, \sketchmg's error bound involves a natural logarithm, which is smaller than the base-2 logarithm appearing in the corresponding bounds for \sketchcms (\Cref{thm:cms-w}) and \sketchcs (\Cref{thm:cs-w}).
+This improvement is reflected in \Cref{thm:mg-normal}.
+When~$\alpha=1$, \sketchmg's error bound involves a natural logarithm rather than the base{\nobreakdash-}2 logarithm appearing in the corresponding bounds for \sketchcms (\Cref{thm:cms-w}) and \sketchcs (\Cref{thm:cs-w}).
 \iftods
-Moreover, when~$\alpha<1$, the constant factor hidden by the asymptotics of \Cref{thm:mg-normal}\footnote{
+Moreover, when~$0<\alpha<1$, the~$O(1)$ factor in \Cref{thm:mg-normal}\footnote{
     Appendix~\ref{apx:upper_bounds_mg_normal} shows that this factor is close to~$\frac{\alpha}{\alpha+1} \cdot \left[ \left( N^\alpha/\epsilon \right)^{2 \cdot (\frac1\alpha+1)} \cdot {}_2F_1\left( 1, \frac{1+\alpha}{\alpha}; \frac{1+2\alpha}{\alpha}; -N^\alpha/\epsilon \right) \vphantom{\frac{(N^\alpha/\epsilon \cdot (N^\alpha/\epsilon-1))^{\frac1\alpha+1}}2} \right. -{}$ $\left. \frac{(N^\alpha/\epsilon \cdot (N^\alpha/\epsilon-1))^{\frac1\alpha+1}}2 \cdot {}_2F_1\left( 1, \frac{1+\alpha}\alpha; \frac{1+2\alpha}\alpha; -\frac{N^\alpha/\epsilon-1}{2} \right) \right]$, where~${}_2F_1$ is Gauss's hypergeometric function.
     This quantity can be shown to be at most~$\frac{1}{1-\alpha}$, and it converges to~$\ln M$ as~$\alpha$ approaches~1.
 } is at most~$1/(1-\alpha)$, compared with the factor~$\frac{2^{1/\alpha}-1}{2^{1/\alpha-1}-1}$ appearing in \sketchcms and \sketchcs's error bounds.
 \else
-Moreover, when~$\alpha<1$, the constant factor hidden by the asymptotics of \Cref{thm:mg-normal}\footnote{
+Moreover, when~$0<\alpha<1$, the~$O(1)$ term of \Cref{thm:mg-normal}\footnote{
     In the proof of \Cref{thm:mg-normal} in Appendix~\ref{apx:upper_bounds_mg_normal}, we show that this constant factor is close to the expression~$\frac{\alpha}{\alpha+1} \cdot \left[ \left( N^\alpha/\epsilon \right)^{2 \cdot (\frac1\alpha+1)} \cdot {}_2F_1\left( 1, \frac{1+\alpha}{\alpha}; \frac{1+2\alpha}{\alpha}; -N^\alpha/\epsilon \right) \vphantom{\frac{(N^\alpha/\epsilon \cdot (N^\alpha/\epsilon-1))^{\frac1\alpha+1}}2} \right. -{}$ $\left. \frac{(N^\alpha/\epsilon \cdot (N^\alpha/\epsilon-1))^{\frac1\alpha+1}}2 \cdot {}_2F_1\left( 1, \frac{1+\alpha}\alpha; \frac{1+2\alpha}\alpha; -\frac{N^\alpha/\epsilon-1}{2} \right) \right]$, where~${}_2F_1$ denotes Gauss's hypergeometric function.
     This quantity can be shown to be at most~$\frac{1}{1-\alpha}$, and that it converges to $\ln M$ as $\alpha$ approaches~1.
 } is at most~$1/(1-\alpha)$, compared with the factor~$\frac{2^{1/\alpha}-1}{2^{1/\alpha-1}-1}$ appearing in \sketchcms and \sketchcs's error bounds.
 \fi
-Under the default setting of~$\alpha=0.5$, these two expressions evaluate to~2 and~3, respectively, corresponding to a~$1.5\times$ improvement in the error bound.
+Under the default setting of~$\alpha=0.5$, these two expressions evaluate to~2 and~3, respectively, meaning that \sketchmg's error bound is~$1.5\times$ smaller than those of \sketchcms and \sketchcs.
 
 \textbf{Tail Guarantees.}
-As with CMS and CS, MG also provides a tail guarantee: any key's estimation error is at most~$\min_{1 \leq i \leq w} \frac{M^{\mathrm{res}(i)}}{w-i+1}$, where~$M^{\mathrm{res}(i)}$ is the total number of counter decrements corresponding to keys not among the~$i$ most frequent.
+As with CMS and CS, MG also provides a tail guarantee: any key's estimation error is at most~$\min_{1 \leq i \leq w} \frac{M^{\mathrm{res}(i)}}{w-i+1}$, where~$M^{\mathrm{res}(i)}$ is the total number of non-evicting counter decrements and admissions corresponding to keys not among the~$i$ most frequent.
 The following theorem, proven in Appendix~\ref{apx:upper_bounds_mg_res}, shows that \sketchmg improves upon this tail bound with the same sublinear scaling as in \Cref{thm:mg-normal}:
 \begin{restatable}{theorem}{thmmgres}
     \label{thm:mg-res}
-    When using a sublinear power size function of the form~$W(M)=M^\alpha/\epsilon$ on a stream where a total of~$M$ counter decrements occur, \sketchmg provides an estimation error~$E(M)$ satisfying
+    When using a sublinear power size function of the form~$W(M)=M^\alpha/\epsilon$ on a stream where a total of~$M$ non-evicting counter decrements and admissions occur, \sketchmg provides an estimation error~$E(M)$ satisfying
     $$
     E(M) \leq  
     \begin{cases}
@@ -3180,7 +3181,7 @@ The following theorem, proven in Appendix~\ref{apx:upper_bounds_mg_res}, shows t
         0  & \text{$\alpha=1$ \textup{and} $\epsilon \leq 1$,}
     \end{cases}
     $$
-    where~$M^{\textup{res}(k)}$ is the total number of counter decrements corresponding to keys not among the top~$k$.
+    where~$M^{\textup{res}(k)}$ is the total number of non-evicting counter decrements and admissions corresponding to keys not among the top~$k$.
 \end{restatable}
 The additive terms on the right side of the above error bounds arise because \sketchmg may initially have fewer than~$k$ counters.
 This forces \sketchmg to ``wait out'' the stream until the hash table's capacity reaches~$k$, introducing the additive error.
@@ -3188,22 +3189,19 @@ These terms vanish if \sketchmg is allocated~$k$ counters from the start.
 
 \textbf{Incremental Counter Deflation.}
 Similarly to classic MG designs, \sketchmg de-amortizes global decrement operations using a global frame of reference~$L$, allowing each global decrement to be performed in constant time.
-A consequence of this approach is that the stored value of each counter can significantly exceed its effective count.
+A consequence of this approach is that the stored value of each counter can significantly exceed its effective count since decrements do not reduce the values stored in the underlying counters.
 This limits the space savings achievable by encoding the counters using \counterencodingabbrv.
 A naive way of addressing this problem would be to periodically scan the entire structure and subtract~$L$ from every counter.
 However, each such scan would take time linear in the sketch size~$w$, defeating the purpose of de-amortization.
 
-Instead, we incrementally deflate the stored counter values to bring them closer to their effective counts.
-We do this by partitioning the counters into blocks of~$\log_2 w$ counters each (this block size bounds both the worst-case running time and the metadata overhead, as explained below).
-Each block maintains a \emph{local frame of reference} that records the last value of the global frame of reference applied to that block.
-Thus, the difference between the current global frame of reference and the block's local frame of reference represents the number of \emph{outstanding decrements} to that block.
-A counter's effective count is then obtained by subtracting its block's outstanding decrements from its stored value.
-When a counter is relocated to mirror a key's movement in the Cuckoo hash table, \sketchmg preserves its effective count by adjusting its stored value to account for the difference in outstanding decrements between the source and destination blocks.
+Instead, we incrementally deflate stored counter values toward their effective counts.
+To do so, we partition the counters into blocks of~$\log w$ counters (we show below that this choice of block size bounds both the worst-case running time and the metadata overhead) and process these blocks in round-robin order as insertions occur.
+When processing a block, we physically apply all its \emph{outstanding decrements}, namely, the global decrements that have occurred since the block was last processed.
+To determine the number of outstanding decrements, we maintain a \emph{local frame of reference} for each block that records the value of the global frame of reference when the block was last processed.
+The difference between the current global frame of reference and the block's local frame of reference thus gives the number of outstanding decrements.
+A counter's effective count is obtained by subtracting its block's outstanding decrements from its stored value.
+When a counter is relocated to follow its key in the Cuckoo hash table, \sketchmg preserves its effective count by adjusting its stored value to account for the difference in outstanding decrements between the source and destination blocks.
 
-
-\sketchmg processes the blocks in round-robin order upon each global decrement, subtracting a block's outstanding decrements from all of its counters.\footnote{
-    If a counter reaches zero as a result, \sketchmg opportunistically evicts the corresponding key from the hash table, avoiding the overhead of identifying eviction victims and improving insertion performance by reducing the hash table's load factor.
-}
 Because there are~$w/\log_2 w$ blocks, each block is visited once every~$w/\log_2 w$ global decrements and thus accumulates at most~$w/\log_2 w$ outstanding decrements.
 This allows the local and global frames of reference to wrap around modulo~$w/\log_2 w$, enabling each to be stored in at most~$\log_2 w$ bits.
 Since each local frame of reference is shared by the~$\log_2 w$ counters in its block, the total metadata overhead is only~1 bit per counter.
@@ -3214,8 +3212,8 @@ This also preserves~$O(1)$ amortized insertion time, since a block is processed 
 To de-amortize the cost of identifying eviction candidates using little additional space, we design a compact segment tree~\cite{SegmentTree1,SegmentTree2,CG}.
 This segment tree is a complete binary tree whose leaves are the counters in \sketchmg's counter array, as shown in \Cref{fig:mg_segment_tree}.
 Each internal node identifies the counter with the smallest non-zero effective count in its subtree by storing its offset relative to the subtree's leftmost leaf.
-We exclude zero effective counts because they correspond to empty slots in the hash table, which are maintained to respect the maximum load factor and improve insertion performance.
-The segment tree's root therefore stores the offset of the smallest non-zero count in the entire counter array, allowing \sketchmg to immediately identify an eviction victim.
+The segment tree's root therefore stores the offset of the counter with the smallest non-zero effective count in the entire array, allowing \sketchmg to immediately identify an eviction victim.
+We exclude zero effective counts because they correspond to empty slots in the hash table (which are maintained to respect the maximum load factor and facilitate insertion performance).
 
 \begin{figure}
     \centering
@@ -3331,10 +3329,10 @@ The segment tree's root therefore stores the offset of the smallest non-zero cou
         }
 
         \iftods
-            \node[inner sep=1pt,left=22pt of tree-3-1,yshift=1.075pt,align=left] (global_offset_label) {\footnotesize \textcolor{gray!80}{Min Value:} \\[-4pt] \footnotesize Subtree-Local Offset of Min:};
+            \node[inner sep=1pt,left=22pt of tree-3-1,yshift=1.075pt,align=left] (global_offset_label) {\footnotesize \textcolor{gray!80}{Min Value:} \\[-4pt] \footnotesize Offset of Min:};
             \draw[-stealth] ($(tree-3-1.south east)+(0,5.75pt)$) -- ++(0.6,0) node[right,inner sep=1pt] {\footnotesize Stored Binary Encoding};
         \else
-            \node[inner sep=1pt,left=22pt of tree-3-1,yshift=1.075pt,align=left] (global_offset_label) {\small \textcolor{gray!80}{Min Value:} \\[-4pt] \small Subtree-Local Offset of Min:};
+            \node[inner sep=1pt,left=22pt of tree-3-1,yshift=1.075pt,align=left] (global_offset_label) {\small \textcolor{gray!80}{Min Value:} \\[-4pt] \small Offset of Min:};
             \draw[-stealth] ($(tree-3-1.south east)+(0,5.75pt)$) -- ++(0.6,0) node[right,inner sep=1pt,align=center] {\small Stored Binary \\[-4pt] \small Encoding};
         \fi
     \end{tikzpicture}
@@ -3376,18 +3374,18 @@ The last row of \Cref{tab:mg_performance_space_overhead} summarizes the properti
 
 \textbf{Weighted Updates.}
 Certain network applications benefit from sketches that support weighted updates, where a key's frequency can increase by an arbitrary amount in a single insertion~\cite{BatchUpdateMisraGries}.
-MG implementations that use doubly linked lists to handle evictions do not support such updates efficiently.
+MG implementations that use doubly linked lists to handle evictions (e.g., Space-Saving~\cite{SpaceSaving}) do not support such updates efficiently.
 This is because a large increment to an already-tracked key may require traversing the entire linked list to move the key from its beginning to its end, taking time linear in the sketch size.
-In contrast, \sketchmg's segment tree supports weighted updates in logarithmic time, as do classic heap-based MG implementations.
+In contrast, \sketchmg's segment tree supports weighted updates in worst-case logarithmic time, as do classic heap-based MG implementations.
 However, this logarithmic cost is incurred on every insertion, sacrificing the constant amortized-time guarantee established earlier.
-Constant amortized insertion time can be restored by evicting multiple keys at once, similarly to~\cite{BatchUpdateMisraGries}, at the cost of \mbox{slightly higher estimation errors}.
+Constant amortized insertion time can be restored by evicting additional keys with non-zero counts, as in~\cite{BatchUpdateMisraGries}, at the cost of slightly higher estimation errors.
 
 \textbf{Applicability to Other MG Variants.}
 MG has several variants with different estimation and update properties.
 Randomized variants achieve unbiased estimation by probabilistically replacing the least frequent tracked key with an incoming untracked key while preserving the associated counter's value~\cite{UnbiasedSpaceSaving,WavingSketch}.
 Other variants improve empirical accuracy at the cost of permitting overestimation~\cite{HeavyGuardian,HeavyKeeper}, with Space-Saving being the most prominent example~\cite{SpaceSaving}.
 Limited support for deletions is also possible at the cost of a larger memory footprint~\cite{SpaceSavingBoundedDeletes}.
-The techniques described in this section for applying \sketch\ to MG can be readily adapted to these variants.
+All techniques described in this section can be readily applied to these variants.
 
 
 \section{Memory Analysis}\label{sec:memory_analysis}
@@ -4041,7 +4039,8 @@ We now turn our focus to evaluating \sketchmg under both skew and stream growth.
 
 \textbf{Baselines.}
 We evaluate two versions of \sketchmg: a scan-based version that scans the hash table to perform global decrements and evictions, and a de-amortized version that avoids these scans using global and local frames of reference and a compact segment tree, as described in \Cref{sec:mg_sublime}.
-Both versions tune \counterencodingabbrv\ on the fly based on the memory budget and workload.
+Both versions tune \counterencodingabbrv\ on the fly based on the memory budget and workload, even when the sketch is allocated with a fixed number of counters.
+
 We compare against a traditional scan-based MG, an MG variant that uses a min-heap to de-amortize the scans, and Space-Saving~\cite{SpaceSaving}, another MG variant that uses a doubly linked list for de-amortization\footnote{
     The original Space-Saving improves upon MG's empirical estimation error for the heavy hitters by using a different estimator.
     However, Space-Saving is known to be ``isomorphic'' to MG, meaning that either sketch's estimator can be used with the other~\cite{MergeableSummaries}.
@@ -4050,15 +4049,15 @@ We compare against a traditional scan-based MG, an MG variant that uses a min-he
 To minimize implementation-specific differences and highlight the core algorithmic properties, we implement all MG variants from scratch using a Cuckoo hash table~\cite{CuckooHashing,CuckooHashingConference} with four slots per bucket, as in \sketchmg.
 We also compare against Waving sketch~\cite{WavingSketch}, the most accurate hybrid method in the literature that incorporates MG as a component.
 Waving sketch tracks frequent keys using a simple bucketized hash table in which each bucket implements a small, scan-based MG.
-We use the original open-source implementation of Waving sketch to ensure a competitive baseline.
+Since adapting Waving sketch to use Cuckoo hashing similarly to the other baselines is not straightforward, we use its original open-source implementation.
 
 \hypertarget{experiment:accuracy_mg}{\textbf{Experiment 8: Accuracy and Speed vs. Memory.}}
 In this experiment, we focus on the accuracy and memory benefits of compressing counters using \counterencodingabbrv.
-We compare \sketchmg against the baselines under equal memory budgets, configuring each sketch to maintain as many counters as the budget permits to minimize estimation error.
-\Cref{fig:accuracy_mg_bench} reports accuracy and performance on the \textsc{CAIDA} dataset across various memory budgets.
+We isolate these effects by comparing \sketchmg against the baselines under equal memory budgets and without expansions, allocating as many counters to each sketch as the memory budget permits.
+\Cref{fig:accuracy_mg_bench} reports accuracy and performance on the \textsc{CAIDA} dataset as we vary the memory budget along the~$x${\nobreakdash-}axes.
 We omit the \textsc{Kosarak} and \textsc{WebDocs} datasets from this experiment, as we found they yield similar results.
 Each point on the curves represents an independent run of the experiment starting from scratch.
-\Cref{tab:accuracy_mg_vale_tuning} presents \sketchmg's tuning of \counterencodingabbrv\ at each of these points.
+\Cref{tab:accuracy_mg_vale_tuning} reports the \counterencodingabbrv\ configurations automatically selected by both versions of \sketchmg \mbox{at each of these points}.
 
 \iftods
 \begin{figure*}
@@ -4113,26 +4112,27 @@ This is because these sketches avoid the overhead of maintaining the auxiliary d
 However, the scans performed by MG and the scan-based version of \sketchmg lead to maximum insertion latencies that grow linearly with the sketch size, as shown in the bottom-right subfigure.
 The de-amortized version of \sketchmg addresses this limitation, reducing maximum insertion latency by orders of magnitude to match Waving sketch and the fastest de-amortized baseline.
 This comes at the cost of higher average insertion latency than the scan-based baselines due to the overhead of maintaining the segment tree.
-Nevertheless, this overhead decreases as the memory budget increases, since a larger sketch experiences fewer evictions and consequently requires less frequent updates to the segment tree.
-Under the largest memory budget, the average insertion latency of de-amortized \sketchmg is only~50\% higher than that of the scan-based baselines and approximately~35\% and~10\% lower than those of the heap-based and doubly linked list-based MG implementations, respectively.
-These results demonstrate that \sketchmg's compact segment tree preserves amortized constant insertion time while reducing the worst-case insertion complexity from linear to logarithmic in the sketch size.
+Nevertheless, this overhead decreases significantly with larger memory budgets, even at modest sizes such as~4MB, since a larger \sketchmg experiences fewer evictions and consequently updates its segment tree less frequently.
+These results demonstrate that \sketchmg's compact segment tree preserves amortized constant insertion time while reducing the worst-case insertion complexity from linear to logarithmic \mbox{in the sketch size}.
 
 \hypertarget{experiment:expansion_with_decrements}{\textbf{Experiment 9: Accuracy and Memory under Data Growth.}}
 We now evaluate how \sketchmg accommodates stream growth.
 We focus on the de-amortized version of \sketchmg, as its accuracy is similar to that of the scan-based version.
-We benchmark its default configuration, which uses a sublinear power size function of the form~$W(M)=M^\alpha/\epsilon$ with~$\alpha=0.5$ and~$\epsilon=1$, where~$M$ denotes the total number of decrements of individual counters.
-We also include variants with~$\alpha$ set to~$0.75$ and~$1.0$.
+We benchmark its default configuration, which uses a sublinear power size function of the form~$W(M)=M^\alpha/\epsilon$ with~$\alpha=0.5$ and~$\epsilon=1$, where~$M$ denotes the total number of non-evicting counter decrements and admissions of untracked keys.
+We also include variants with~$\alpha$ set to~$0.75$ and~$1.0$ to explore higher expansion rates.
 To demonstrate the benefits of expanding based on~$M$ rather than the stream length~$N$, we compare against a variant of \sketchmg that instead uses~$W(N)=N^\alpha/\epsilon$ as its size function.
 We include MG as a baseline but omit the other baselines from the previous experiment, as MG achieved the highest accuracy among them.
 As in Experiment~\hyperlink{experiment:expansion}{4} of \Cref{sec:evaluation_cms}, we initialize each sketch with a memory footprint of~32KB and feed it the \textsc{WebDocs} dataset.
+We omit the \textsc{Kosarak} and \textsc{CAIDA} datasets, as they yield similar results.
 \Cref{fig:expansion_mg_bench} reports the estimation error and memory footprint of each sketch as the stream grows.
-The number next to each \sketchmg line indicates the value of~$\alpha$ \mbox{used in its size function}.
+The number next to each \sketchmg line indicates the value of~$\alpha$ used in its size function.
+We omit the \counterencodingabbrv\ configurations selected by the different versions of \sketchmg, as these configurations change over time through adaptive tuning in response to expansions.
 
 \iftods
 \begin{figure}
     \centering
     \includegraphics[width=0.6\columnwidth]{expansion_mg.pdf}
-    \caption{By expanding based on the total number of counter decrements rather than the stream length, \sketchmg controls both the estimation error and the memory footprint as the stream grows.}
+    \caption{By expanding based on the total number of non-evicting counter decrements and admissions rather than the stream length, \sketchmg controls both the estimation error and the memory footprint \mbox{as the stream grows}.}
     \label{fig:expansion_mg_bench}
 \end{figure}
 \fi
@@ -4141,7 +4141,7 @@ The number next to each \sketchmg line indicates the value of~$\alpha$ \mbox{use
 \begin{figure}
     \centering
     \includegraphics[width=\columnwidth]{expansion_mg.pdf}
-    \caption{By expanding based on the total number of counter decrements rather than the stream length, \sketchmg controls both the estimation error and the memory footprint as the stream grows.}
+    \caption{By expanding based on the total number of non-evicting counter decrements and admissions rather than the stream length, \sketchmg controls both the estimation error and the memory footprint as the stream grows.}
     \label{fig:expansion_mg_bench}
 \end{figure}
 \fi
@@ -4150,11 +4150,12 @@ As shown in the left subfigure of \Cref{fig:expansion_mg_bench}, all \sketchmg v
 This improvement comes from their ability to expand as the stream grows, as illustrated in the right subfigure, enabling a new accuracy--memory trade-off.
 The figure also shows how this trade-off can be controlled by adjusting the exponent~$\alpha$ of the size function: increasing~$\alpha$ causes the sketch to expand more rapidly, thereby reducing the estimation error in exchange for a larger memory footprint.
 
-Expanding based on the total number of insertions~$N$ rather than~$M$ also improves accuracy, but may incur a larger memory footprint than necessary to achieve a target estimation error.
-The reason is that the former policy disregards how insertions of already-tracked keys do not increase the estimation error.
-This trade-off is illustrated for~$\alpha=1.0$ in \Cref{fig:expansion_mg_bench}.
-When expanding based on~$N$ with~$\alpha=1.0$, \sketchmg's estimation error decreases toward zero as the stream grows.
-In contrast, expanding based on~$M$ with~$\alpha=1.0$ maintains a more stable estimation error as intended while reducing the memory footprint by an order of magnitude compared to expanding based on~$N$.
+Expanding based on the stream length~$N$ rather than~$M$ also improves accuracy, but may incur a larger memory footprint than necessary to achieve a target estimation error.
+This is because the former policy disregards how insertions of already-tracked keys do not increase the estimation error.
+The lines labeled ``Stream Length'' in \Cref{fig:expansion_mg_bench} represent a version of \sketchmg that uses~$N$ to determine when to expand.
+As shown, with~$\alpha=1.0$, this version's estimation errors decrease toward zero as the stream grows.
+In contrast, expanding based on~$M$ with~$\alpha=1.0$ maintains a more stable estimation error, as intended, while reducing the memory footprint by an order of magnitude compared to expanding based on~$N$.
+These results demonstrate that the total number of non-evicting counter decrements and admissions~$M$ is a more suitable basis for determining when to expand \sketchmg than the stream length~$N$, which was better suited to \sketchcms.
 
 \section{Conclusion}
 We introduced \sketch, the first framework for generalizing a frequency estimation sketch to adapt to the skew and length of the stream.
@@ -4521,7 +4522,7 @@ than the total key count~$N$. We include these derivations for~completeness:
 \end{proof}
 
 \subsection{Upper Bounds for \sketchmg}\label{apx:upper_bounds_mg_normal}
-We simplify our exposition of \sketchmg by assuming, w.l.o.g., that every insertion can be charged to either an admission of an untracked key into the sketch or a non-evicting decrement.
+We simplify our exposition of \sketchmg by assuming, w.l.o.g., that every insertion can be charged to either a non-evicting counter decrement or an admission of an untracked key into the sketch.
 That is, we assume that the total number of admissions and non-evciting decrement~$M$ equals the total number of insertions~$N$, which corresponds to the sketch's worst-case error.
 Thus, the expressions we derive also hold with~$N$ replaced by~$M$.
 
@@ -4679,7 +4680,7 @@ Another derivation with tighter constant factors is as follows:
 
 \subsection{Tail Bounds for \sketchmg}\label{apx:upper_bounds_mg_res}
 We prove the tail error guarantees for \sketchmg by following the same general argument of \Cref{apx:upper_bounds_mg_normal}.
-As before, we consider the worst-case scenario in which every insertion into \sketchmg can be charged to either an admission of an untracked key into the sketch or a non-evicting decrement, making~$N^{\text{res(k)}}$ and~$M^{\text{res(k)}}$ interchangeable.
+As before, we consider the worst-case scenario in which every insertion into \sketchmg can be charged to either a non-evicting counter decrement or an admission of an untracked key into the sketch, making~$N^{\text{res(k)}}$ and~$M^{\text{res(k)}}$ interchangeable.
 
 \begin{lemma}\label{lemma:mg-res-w}
     Letting~$E(N)$ denote the error of \sketchmg when using a size
