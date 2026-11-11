@@ -421,6 +421,14 @@ It further introduces a new Pareto frontier between these metrics, allowing appl
     \label{tab:term_and_symbol_definitions}
 \end{table}
 
+\textbf{Extensions over the Conference Version.}
+An earlier version of this work appeared at SIGMOD 2026~\cite{SublimeSIGMOD}.
+\Cref{sec:mg} of this journal version extends the conference paper by applying \sketch\ to Misra-Gries~\cite{MisraGries}, another widely used frequency estimation sketch.
+We identify the challenges of doing so and develop techniques to address them.
+We also introduce space-efficient mechanisms for improving the worst-case insertion times of Misra-Gries, requiring substantially less memory than prior mechanisms for this purpose while achieving comparable performance improvements.
+We evaluate these new contributions on real-world data streams in \Cref{sec:evaluation_mg}.
+Finally, we extend the discussion of estimation error for \sketch\ when applied to Count-Min Sketch~\cite{CountMin} (\Cref{sec:accommodating_unknown_stream_lengths}) and Count Sketch~\cite{CountSketch} (\Cref{sec:cs_sublime}) to include tail bounds.
+
 \section{Background}~\label{sec:background}
 A stream is a sequence of key-value pairs~$\left\langle (x_1,\Delta_1), (x_2,\Delta_2), \dots \right\rangle$, where~$x_i$ is the $i$-th key that appears in the stream and~$\Delta_i = \pm1$ represents whether its count was incremented due to an insertion ($\Delta_i=1$) or decremented due to a deletion ($\Delta_i=-1$).
 This is known as the \emph{General Turnstile Model} of data streams~\cite{StreamModels}.
@@ -542,15 +550,9 @@ This implies that the smaller the constant becomes, the more accurate we expect 
 
         %\node[inner sep=0pt,anchor=west] at (-3.05*\counterw,3.0*\arrayh) {\textbf{A) CMS}};
     \end{tikzpicture}
-    \iftods
-        \vspace{-2mm}
-    \fi
     \caption{CMS maintains~$d$ counter arrays of size~$w$ and hashes keys into
     them to estimate their frequencies. Insertions are illustrated on the left
     and queries on the right.}
-    \iftods
-        \vspace{-4mm}
-    \fi
     \label{fig:cms_overview}
 \end{figure}
 
@@ -614,9 +616,6 @@ Yet, these methods impose heavy decompression overheads on queries.
 
 \begin{figure}
     \centering
-    \iftods
-        \vspace{-1mm}
-    \fi
     \begin{tikzpicture}
         \ifnotods
             \def\arrayw{3.5}
@@ -778,15 +777,9 @@ Yet, these methods impose heavy decompression overheads on queries.
     \ifnotods
         \vspace{-1.55mm}
     \fi
-    \iftods
-        \vspace{-2.5mm}
-    \fi
     \caption{Counter sharing and counter merging encode CMS's counters in less
     space in exchange for blowing up some counter values. Here, the bits in
     each counter are in increasing order of significance from left to right.}
-    \iftods
-        \vspace{-4.5mm}
-    \fi
     \label{fig:counter_sharing_merging}
 \end{figure}
 
@@ -2396,29 +2389,32 @@ Rather than relating the estimation error to the total stream length~$N$, the ta
 Under skew, this residual mass can be much smaller than~$N$, yielding a correspondingly tighter error bound.
 In particular, for Zipfian workloads with exponent~$\gamma \geq 1$, which closely model many real-world streams, $N^{\mathrm{res}(i)} = O(N/i^{\gamma-1})$~\cite{CMSCSTail}.
 
-For a single array of~$w$ counters, CMS's tail guarantee states that, after excluding the~$w/4$ most frequent keys, the estimation error is at most~$4$ times the expected error contributed by collisions with the remaining keys, with confidence at least~$1/2$.
-That is, for any key~$x$, $\Pr(|\hat{f}(x)-f(x)| \leq 4 \cdot N^{\mathrm{res}(w/4)}/w) \geq 1/2$.
+For a single array of~$w$ counters, CMS's tail guarantee states that, after excluding the~$i \leq w/4$ most frequent keys, the estimation error is at most~$4$ times the expected error contributed by collisions with the remaining keys, with confidence at least~$1/2$.
+That is, for all~$i \leq w/4$ and any key~$x$, $\Pr(|\hat{f}(x)-f(x)| \leq 4 \cdot N^{\mathrm{res}(i)}/w) \geq 1/2$.
 This bound follows from two observations:
-(1)~By a union bound over collision probabilities, the probability that~$x$ shares a counter with any of the~$w/4$ most frequent keys (other than itself) is at most~$1/4$.
-(2)~The expected error contributed by collisions with the remaining keys is~$N^{\mathrm{res}(w/4)}/w$, so Markov's inequality implies that this error exceeds~$4 \cdot N^{\mathrm{res}(w/4)}/w$ with probability at most~$1/4$.
+(1)~By a union bound over collision probabilities, the probability that~$x$ shares a counter with any of the~$i$ most frequent keys (other than itself) is at most~$i/w \leq 1/4$.
+(2)~The expected error contributed by collisions with the remaining keys is~$N^{\mathrm{res}(i)}/w$, so Markov's inequality implies that this error exceeds~$4 \cdot N^{\mathrm{res}(i)}/w$ with probability at most~$1/4$.
 Thus, neither event occurs with probability at least~$1-1/4-1/4=1/2$, yielding the stated tail bound.
-As with Euler's number~$e$ in CMS's standard error bound (\Cref{sec:background}), the choice of the top~$w/4$ keys and the multiplier~4 is conventional; other suitable constants yield analogous tail guarantees.
+As with Euler's number~$e$ in CMS's standard error bound (\Cref{sec:background}), the choice of the upper bound~$w/4$ on~$i$ and the multiplier~4 is conventional; other suitable constants yield analogous tail guarantees.
 
 \sketchcms improves upon CMS's tail bound with the same sublinearity as \Cref{thm:cms-w}.
 This follows by modifying the proof of \Cref{thm:cms-w} with an argument similar to the above:
 \begin{theorem}
     \label{thm:cms-w-tail}
-    When using a sublinear power size function of the form~$W(N)=N^\alpha/\epsilon$ and a single array on a stream with a total key count of~$N$, \sketchcms provides an estimation error~$E(N)$ satisfying 
+    When using a sublinear power size function of the form~$W(N)=N^\alpha/\epsilon$ and a single array on a stream with a total key count of~$N$, \sketchcms provides an estimation error~$E(N)$ satisfying
 	$$
     E(N) \leq  
     \begin{cases}
-        \epsilon N^{\textup{res}(W(N)/4)} & \text{$\alpha=0$,} \\
-        O(1) \cdot \epsilon \left( N^{\textup{res}(W(N)/4)} \right)^{1-\alpha} & \text{$0<\alpha<1$,} \\
-        \log_2 N^{\textup{res}(W(N)/4)} \cdot \epsilon & \text{$\alpha=1$,}
+        \epsilon N^{\textup{res}(i)} & \text{$\alpha=0$,} \\
+        O(1) \cdot \epsilon \left( N^{\textup{res}(W(N)/4)} \right)^{1-\alpha} + O(i^{1/\alpha-1}) & \text{$0<\alpha<1$,} \\
+        \log_2 N^{\textup{res}(W(N)/4)} \cdot \epsilon + \log_2 i & \text{$\alpha=1$,}
 	\end{cases}
     $$
-    with a confidence of at least~$1/2$.
+    for all~$i \leq W(N)/4$ with a confidence of at least~$1/2$.
 \end{theorem}
+The additive terms involving~$i$ in the above error bounds arise because \sketchcms's array may initially contain fewer than~$4 \cdot i$ counters.
+Consequently, the sketch must process additional stream insertions until the array grows to contain at least~$4 \cdot i$ counters, accumulating estimation error in the meantime.
+These terms disappear if the sketch is allocated at least~$4 \cdot i$ counters from the start.
 As before, using~$d$ arrays improves the confidence bound of \Cref{thm:cms-w-tail} to~$1-2^{-d}$.
 
 \subsection{Applying \sketch\ to Other FE Sketches}\label{sec:any_sketch}
@@ -2725,9 +2721,9 @@ It uses SIMD to quickly update\footnote{
 
 \textbf{Tail Guarantees.}
 As discussed near the end of \Cref{sec:accommodating_unknown_stream_lengths}, CMS satisfies a tail guarantee that relates the estimation error to the total frequency of all keys except the heavy hitters.
-A similar guarantee holds for CS: with an array of~$w$ counters, after excluding the~$w/4$ most frequent keys, the estimation variance is at most~$4$ times the variance induced by the remaining keys, with confidence at~least~$1/2$.
-That is, for any key~$x$, $\Pr\left(|\hat{f}(x)-f(x)| \leq 2 \cdot \sqrt{F^{\mathrm{res}(w/4)}/w}\right) \geq 1/2$, where~$F^{\mathrm{res}(i)}$ denotes the squared~$\ell_2$-norm of the stream after excluding the~$i$ most frequent keys.
-This bound follows from an argument similar to that for CMS: a given key avoids collisions with the top~$w/4$ keys with sufficiently high probability, and Chebyshev's inequality bounds the error induced by the remaining keys.
+A similar guarantee holds for CS: with an array of~$w$ counters, after excluding the~$i \leq w/4$ most frequent keys, the estimation variance is at most~$4$ times the variance induced by the remaining keys, with confidence at~least~$1/2$.
+That is, for any key~$x$, $\Pr\left(|\hat{f}(x)-f(x)| \leq 2 \cdot \sqrt{F^{\mathrm{res}(i)}/w}\right) \geq 1/2$, where~$F^{\mathrm{res}(i)}$ denotes the squared~$\ell_2$-norm of the stream after excluding the~$i$ most frequent keys.
+This bound follows from an argument similar to that for CMS: a given key avoids collisions with the top~$i$ keys with sufficiently high probability, and Chebyshev's inequality bounds the error induced \mbox{by the remaining keys}.
 
 \sketchcs provides the same improvement to CS's tail bound as \Cref{thm:cs-w} provides for the standard bound.
 This result follows from an argument analogous to that for \sketchcms's \mbox{tail bound}:
@@ -2740,12 +2736,12 @@ This result follows from an argument analogous to that for \sketchcms's \mbox{ta
 	$$
     V(F) \leq  
     \begin{cases}
-        \epsilon F^{\textup{res}(W(F)/4)} & \text{$\alpha=0$,} \\
-        O(1) \cdot \epsilon \left( F^{\textup{res}(W(F)/4)} \right)^{1-\alpha} & \text{$0<\alpha<1$,} \\
-        \log_2 F^{\textup{res}(W(F)/4)} \cdot \epsilon & \text{$\alpha=1$,}
+        \epsilon F^{\textup{res}(i)} & \text{$\alpha=0$,} \\
+        O(1) \cdot \epsilon \left( F^{\textup{res}(i)} \right)^{1-\alpha} + O(i^{1/\alpha-1}) & \text{$0<\alpha<1$,} \\
+        \log_2 F^{\textup{res}(i)} \cdot \epsilon + \log_2 i & \text{$\alpha=1$,}
 	\end{cases}
     $$
-    with confidence at least~$1/2$.
+    for all~$i \leq W(F)/4$ with confidence at least~$1/2$.
 \end{theorem}
 
 
@@ -3089,13 +3085,18 @@ As discussed earlier, inserting a key that is already tracked by MG simply incre
 MG's estimation error grows through individual counter decrements triggered by global decrement operations.
 This observation motivates an expansion criterion different from those used by \sketchcms and \sketchcs.
 Whereas \sketchcms expands based on the total number of insertions and \sketchcs on the stream's~$\ell_2$-norm, \sketchmg should expand based on the total number of counter decrements.
+However, expanding solely based on counter decrements would cause \sketchmg to grow only in response to accumulating estimation error.
+We would also like expansions to account for the admission of new keys.
+As discussed shortly, doing so allows \sketchmg to span a broader range of accuracy--memory trade-offs, including an exact hash table that maintains the true frequency of every key.
 
-Rather than counting all counter decrements directly, our implementation employs a slightly different counting policy.
-It counts individual decrements that do not reduce a key's count to zero, which we call \emph{non-evicting counter decrements}, while counting admissions of untracked keys to account for the remaining decrements.
-We denote the resulting count by~$M$.
-Unlike expanding based on the total number of counter decrements, expanding based on~$M$ allows \sketchmg to support the full spectrum of accuracy--memory trade-offs, from compact approximate sketches to exact hash tables.
-In particular, when configured to expand with each increase in~$M$, \sketchmg grows upon each admission of an untracked key, avoiding counter decrements entirely and thereby tracking the exact frequency of each key.
-Since each non-evicting decrement or admission can be charged to a distinct stream insertion, $M$ is at most the stream length~$N$, with equality possible when all inserted keys are distinct.
+To this end, we define~$M_A$ as the total number of admissions of previously untracked keys and~$M_D$ as the total number of counter decrements that do not reduce a key's count to zero, which we call \emph{non-evicting counter decrements}.
+We then define~$M=M_A+M_D$ as the quantity governing expansion.
+We exclude decrements that reduce a counter to zero because each such decrement can be charged to the earlier admission of the corresponding key, which is already accounted for in~$M_A$.
+
+This formulation allows \sketchmg to behave as an exact hash table when configured to expand with each increase in~$M$.
+Under this configuration, the sketch expands upon each admission of a previously untracked key, avoiding counter decrements altogether (i.e., $M_D=0$) and thereby maintaining exact frequencies.
+Consequently, $M=M_A$ equals the number of distinct keys encountered, reaching the stream length~$N$ when all inserted keys are distinct.
+More generally, since each admission or non-evicting counter decrement can be charged to a distinct stream insertion, $M \leq N$.
 
 We define a size function~$W(M)$ that prescribes how many counters \sketchmg should contain after~$M$ non-evicting counter decrements and admissions.
 As in Sections~\ref{sec:accommodating_unknown_stream_lengths} and \ref{sec:cs}, we expose a wide range of accuracy--memory trade-offs by defining this size function as a sublinear power of the form~$W(M)=M^\alpha/\epsilon$.
@@ -3128,11 +3129,11 @@ When~$\alpha=1$ and~$\epsilon\leq1$ (the third case), \sketchmg achieves zero ad
     This follows from our implementation expanding based on the number of non-evicting counter decrements and admissions of untracked keys.
     If all counter decrements were instead counted directly, the additive error would grow logarithmically with~$M$, similarly to the fourth case of the theorem.
 }, effectively becoming a conventional hash table that stores every key and tracks its exact count.
-In contrast, when~$\alpha=1$ and~$\epsilon>1$, \sketchmg expands proportionally to the number of admissions and non-evicting counter decrements but maintains too few counters to track every key.
+In contrast, when~$\alpha=1$ and~$\epsilon>1$ (the fourth case), \sketchmg expands proportionally to the number of admissions and non-evicting counter decrements but maintains too few counters to track every key.
 One might expect this case to yield constant additive error by extrapolating the second case of \Cref{thm:mg-normal} to~$\alpha=1$.
-However, as with \sketchcms and \sketchcs, the additive error instead grows logarithmically, as shown by the fourth case of the theorem.
-Intuitively, this is because global decrement operations continue to occur as long as \sketchmg cannot track all keys, although their frequency decreases exponentially as the sketch expands.
-The memory footprint lower bound in \Cref{thm:sketch_expandability_special_case} establishes that this trade-off is inherent to dynamically expandable sketches.
+However, because the sketch remains smaller than~$M$ by a factor of~$1/\epsilon$, a global decrement occurs each time admissions of untracked keys increase~$M$ by a sufficiently large constant factor.
+This results in logarithmically many global decrements and, consequently, logarithmic additive error, similarly to \sketchcms and \sketchcs's estimation errors when using a size function with~$\alpha=1$.
+The memory footprint lower bound in \Cref{thm:sketch_expandability_special_case} establishes that this trade-off is inherent \mbox{to dynamically expandable sketches}.
 
 Similarly to \sketchcms and \sketchcs, \sketchmg defaults to~$\alpha=0.5$ in its size function to balance estimation error and memory footprint, making both scale as~$O(\sqrt{M})$.
 Since~$M$ is upper bounded by the stream length~$N$, practitioners can control the worst-case scaling of \sketchmg's error and memory by substituting~$N$ for~$M$ in \Cref{thm:mg-normal} and tuning the parameters~$\alpha$ and~$\epsilon$.
@@ -3175,17 +3176,17 @@ The following theorem, proven in Appendix~\ref{apx:upper_bounds_mg_res}, shows t
     $$
     E(M) \leq  
     \begin{cases}
-        \epsilon M^{\textup{res}(k)} & \text{$\alpha=0$,} \\
-        O(1) \cdot \epsilon \parentheses{M^{\textup{res}(k)}}^{1-\alpha} + O(k^{1/\alpha-1}) & \text{$0<\alpha<1$,} \\
-        \ln M^{\textup{res}(k)} \cdot \epsilon + \ln k  & \text{$\alpha=1$ \textup{and} $\epsilon > 1$,} \\
+        \epsilon M^{\textup{res}(i)} & \text{$\alpha=0$,} \\
+        O(1) \cdot \epsilon \parentheses{M^{\textup{res}(i)}}^{1-\alpha} + O(i^{1/\alpha-1}) & \text{$0<\alpha<1$,} \\
+        \ln M^{\textup{res}(i)} \cdot \epsilon + \ln i  & \text{$\alpha=1$ \textup{and} $\epsilon > 1$,} \\
         0  & \text{$\alpha=1$ \textup{and} $\epsilon \leq 1$,}
     \end{cases}
     $$
-    where~$M^{\textup{res}(k)}$ is the total number of non-evicting counter decrements and admissions corresponding to keys not among the top~$k$.
+    where~$M^{\textup{res}(i)}$ is the total number of non-evicting counter decrements and admissions corresponding to keys not among the top~$i$.
 \end{restatable}
-The additive terms on the right side of the above error bounds arise because \sketchmg may initially have fewer than~$k$ counters.
-This forces \sketchmg to ``wait out'' the stream until the hash table's capacity reaches~$k$, introducing the additive error.
-These terms vanish if \sketchmg is allocated~$k$ counters from the start.
+The additive terms on the right side of the above error bounds arise because \sketchmg may initially have fewer than~$i$ counters.
+This forces \sketchmg to ``wait out'' the stream until the hash table's capacity reaches~$i$, introducing the additive error.
+These terms vanish if \sketchmg is allocated at least~$i$ counters from the start.
 
 \textbf{Incremental Counter Deflation.}
 Similarly to classic MG designs, \sketchmg de-amortizes global decrement operations using a global frame of reference~$L$, allowing each global decrement to be performed in constant time.
