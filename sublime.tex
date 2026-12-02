@@ -217,7 +217,7 @@
     We present \sketch, a framework that generalizes frequency estimation sketches to address these challenges.
     To reduce memory footprint under skew, \sketch\ begins with short counters and dynamically elongates them as they overflow, storing their extensions within the same cache line.
     It employs efficient bit manipulation routines to quickly locate and access a counter's extensions.
-    To maintain accuracy as the stream grows, \sketch\ also expands its number of counters at a configurable rate, exposing a new spectrum of accuracy-memory trade-offs that applications can tune to their needs.
+    To maintain accuracy as the stream grows, \sketch\ also expands its number of counters at a configurable rate, exposing a new spectrum of accuracy--memory trade-offs that applications can tune to their needs.
     We apply \sketch\ to the three most prominent frequency estimation sketches: Count-Min Sketch, Count Sketch, and Misra-Gries.
     Through theoretical analysis and empirical evaluation, we show that \sketch\ significantly improves accuracy and memory over the state of the art while maintaining competitive or \mbox{superior performance}.
 \end{abstract}
@@ -373,7 +373,7 @@ It further introduces a new Pareto frontier between these metrics, allowing appl
     \item We introduce a constant-time \underline{va}riable-\underline{l}ength data \underline{e}ncoding scheme called \counterencodingabbrv\ that is applicable beyond frequency estimation sketches, and use it to maintain variable-length counters (\Cref{sec:accommodating_skew}).
     \fi
 
-    \item We describe how to expand and contract a frequency estimation sketch based on the stream's length while supporting constant-time queries and enabling fine-grained control over the accuracy-memory trade-off.
+    \item We describe how to expand and contract a frequency estimation sketch based on the stream's length while supporting constant-time queries and enabling fine-grained control over the accuracy--memory trade-off.
         We also characterize this new trade-off space (\Cref{sec:accommodating_unknown_stream_lengths}).
 
     \item To demonstrate \sketch's generality, we apply it to three representative frequency estimation sketches: Count-Min Sketch (Sections~\ref{sec:accommodating_skew} and \ref{sec:accommodating_unknown_stream_lengths}), Count Sketch (\Cref{sec:cs}), and \mbox{Misra-Gries (\Cref{sec:mg})}.
@@ -427,7 +427,7 @@ An earlier version of this work appeared at SIGMOD 2026~\cite{SublimeSIGMOD}.
 We identify the challenges of doing so and develop techniques to address them.
 We also introduce space-efficient mechanisms for improving the worst-case insertion times of Misra-Gries, requiring substantially less memory than prior mechanisms for this purpose while achieving comparable performance improvements.
 We evaluate these new contributions on real-world data streams in \Cref{sec:evaluation_mg}.
-Finally, we extend the discussion of estimation error for \sketch\ when applied to Count-Min Sketch~\cite{CountMin} (\Cref{sec:accommodating_unknown_stream_lengths}) and Count Sketch~\cite{CountSketch} (\Cref{sec:cs_sublime}) to include tail bounds.
+Additionally, we extend the discussion of estimation error for \sketch\ when applied to Count-Min Sketch~\cite{CountMin} (\Cref{sec:accommodating_unknown_stream_lengths}) and Count Sketch~\cite{CountSketch} (\Cref{sec:cs_sublime}) to include tail bounds.
 
 \section{Background}~\label{sec:background}
 A stream is a sequence of key-value pairs~$\left\langle (x_1,\Delta_1), (x_2,\Delta_2), \dots \right\rangle$, where~$x_i$ is the $i$-th key that appears in the stream and~$\Delta_i = \pm1$ represents whether its count was incremented due to an insertion ($\Delta_i=1$) or decremented due to a deletion ($\Delta_i=-1$).
@@ -2194,7 +2194,7 @@ Hence, such keys only increase the error by a small constant factor.
 \Cref{thm:cms-w}, proven in Appendix~\ref{apx:upper_bounds_cms}, formalizes these intuitions.
 In sum, compared to a standard CMS with linear errors and a fixed memory footprint, \sketchcms achieves significantly lower errors at a slightly higher space cost.
 As such, it is a better fit for applications that require maintaining low errors as the stream grows indefinitely.
-We shortly show how to set the expansion thresholds to open a new accuracy-memory trade-off space.
+We shortly show how to set the expansion thresholds to open a new accuracy--memory trade-off space.
 
 \textbf{Deletions and Contractions.} 
 \sketchcms handles deletions using the same procedure as CMS.
@@ -2347,7 +2347,7 @@ total key count fluctuates, the memory saved by contracting outweighs this
 cost.
 
 \textbf{Rich Space of Trade-offs.}
-By varying the expansion thresholds, we expose a rich spectrum of accuracy-memory trade-offs.
+By varying the expansion thresholds, we expose a rich spectrum of accuracy--memory trade-offs.
 We encode these policies using a \emph{Size Function}, denoted as~$W(N)$, which captures the growth rate of the number of counters in each array with respect to~$N$.
 The faster the size function grows with respect to~$N$, the sooner \sketchcms expands, thereby tracking more of the stream's keys accurately in exchange for a larger memory footprint.
 By default, the size function is set to~$W(N)=\sqrt{N}$.

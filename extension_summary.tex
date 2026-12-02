@@ -1,0 +1,367 @@
+%
+% Flag to switch to the TODS template
+\newif\iftods
+\newif\ifnotods
+\todstrue
+\notodsfalse
+
+%%%
+%% This is file `sample-acmsmall.tex',
+%% generated with the docstrip utility.
+%%
+%% The original source files were:
+%%
+%% samples.dtx  (with options: `all,journal,bibtex,acmsmall')
+%% 
+%% IMPORTANT NOTICE:
+%% 
+%% For the copyright see the source file.
+%% 
+%% Any modified versions of this file must be renamed
+%% with new filenames distinct from sample-acmsmall.tex.
+%% 
+%% For distribution of the original source see the terms
+%% for copying and modification in the file samples.dtx.
+%% 
+%% This generated file may be distributed as long as the
+%% original source files, as listed above, are part of the
+%% same distribution. (The sources need not necessarily be
+%% in the same archive or directory.)
+%%
+%%
+%% Commands for TeXCount
+%TC:macro \cite [option:text,text]
+%TC:macro \citep [option:text,text]
+%TC:macro \citet [option:text,text]
+%TC:envir table 0 1
+%TC:envir table* 0 1
+%TC:envir tabular [ignore] word
+%TC:envir displaymath 0 word
+%TC:envir math 0 word
+%TC:envir comment 0 0
+%%
+%% The first command in your LaTeX source must be the \documentclass
+%% command.
+%%
+%% For submission and review of your manuscript please change the
+%% command to \documentclass[manuscript, screen, review]{acmart}.
+%%
+%% When submitting camera ready or to TAPS, please change the command
+%% to \documentclass[sigconf]{acmart} or whichever template is required
+%% for your publication.
+%%
+%%
+\ifnotods
+\documentclass[sigconf]{acmart}
+\else 
+\documentclass[acmsmall]{acmart}
+\fi
+%%
+%% \BibTeX command to typeset BibTeX logo in the docs
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
+
+%% Rights management information.  This information is sent to you
+%% when you complete the rights form.  These commands have SAMPLE
+%% values in them; it is your responsibility as an author to replace
+%% the commands and values with those provided to you when you
+%% complete the rights form.
+\setcopyright{cc}
+\setcctype{by-nc-nd}
+\acmJournal{PACMMOD}
+\acmYear{2026} \acmVolume{4} \acmNumber{3 (SIGMOD)} \acmArticle{239}
+\acmMonth{6} \acmDOI{10.1145/3802116}
+
+%%
+%% Submission ID.
+%% Use this when submitting an article to a sponsored event. You'll
+%% receive a unique submission ID from the organizers
+%% of the event, and this ID should be used as the parameter to this command.
+%%\acmSubmissionID{123-A56-BU3}
+
+%%
+%% For managing citations, it is recommended to use bibliography
+%% files in BibTeX format.
+%%
+%% You can then either use BibTeX with the ACM-Reference-Format style,
+%% or BibLaTeX with the acmnumeric or acmauthoryear sytles, that include
+%% support for advanced citation of software artefact from the
+%% biblatex-software package, also separately available on CTAN.
+%%
+%% Look at the sample-*-biblatex.tex files for templates showcasing
+%% the biblatex styles.
+%%
+
+%%
+%% The majority of ACM publications use numbered citations and
+%% references.  The command \citestyle{authoryear} switches to the
+%% "author year" style.
+%%
+%% If you are preparing content for an event
+%% sponsored by ACM SIGGRAPH, you must use the "author year" style of
+%% citations and references.
+%% Uncommenting
+%% the next command will enable that style.
+%%\citestyle{acmauthoryear}
+
+
+\usepackage{array}
+\usepackage{breqn}
+\usepackage{booktabs,makecell,multirow}
+\usepackage[makeroom]{cancel}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{wrapfig}
+\usepackage{tikz,pgfplots}
+\usetikzlibrary{positioning}
+\usetikzlibrary{arrows}
+\usetikzlibrary{patterns}
+\usetikzlibrary{shapes.geometric}
+\usetikzlibrary{decorations.pathreplacing}
+\usetikzlibrary{calligraphy}
+\usetikzlibrary{hobby}
+\usetikzlibrary{calc}
+
+\usepackage{pifont}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+
+\usepackage{thm-restate}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}{Corollary}[theorem]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{claim}[theorem]{Claim}
+% The theorem counter resets by section; hyperlink destinations must do so too.
+\renewcommand{\theHtheorem}{\thesection.\arabic{theorem}}
+
+\usepackage{cleveref}
+
+\usepackage{xspace}
+\newcommand{\sketch}{Sublime}
+\newcommand{\sketchcms}{\sketch\textsubscript{CMS}\xspace}
+\newcommand{\sketchcs}{\sketch\textsubscript{CS}\xspace}
+\newcommand{\sketchmg}{\sketch\textsubscript{MG}\xspace}
+\newcommand{\counterencoding}{\underline{va}riable-\underline{l}ength count\underline{e}r}
+\newcommand{\counterencodingabbrv}{VALE}
+%added by Ioana
+\newcommand{\parentheses}[1]{\left(#1\right)}
+\newcommand{\expectation}[1]{\mathbb{E}\left[ #1 \right]}
+\newcommand{\variance}[1]{\mathrm{Var}\left( #1 \right)}
+
+\graphicspath{{./figures/}}
+
+
+\begin{document}
+\title{Explanation of New Content}
+\subtitle{Accompanying ``\sketch: Sublinear Error \& Space for Unbounded Skewed Streams''}
+
+%%
+%% The "author" command and its associated commands are used to define
+%% the authors and their affiliations.
+\author{Navid Eslami}
+\email{navideslami@cs.toronto.edu}
+\affiliation{%
+	\institution{University of Toronto}
+	\city{Toronto}
+	\country{Canada}
+}
+
+\author{Ioana O. Bercea}
+\email{bercea@kth.se}
+\affiliation{%
+	\institution{KTH Royal Institute of Technology}
+	\city{Stockholm}
+	\country{Sweden}
+}
+
+\author{Rasmus Pagh}
+\email{pagh@di.ku.dk}
+\affiliation{%
+	\institution{BARC, University of Copenhagen}
+	\city{Copenhagen}
+	\country{Denmark}
+}
+
+\author{Niv Dayan}
+\email{nivdayan@cs.toronto.edu}
+\affiliation{%
+	\institution{University of Toronto}
+	\city{Toronto}
+	\country{Canada}
+}
+
+\maketitle
+
+We are grateful to the SIGMOD 2026 program committee for inviting us to submit a journal extension of our paper titled ``\sketch: Sublinear Error \& Space for Unbounded Skewed Streams''~\cite{Sublime} to the Transactions on Database Systems (TODS) journal.
+We also thank the reviewers and the handling editor-in-chief in advance for their time and care in evaluating this submission.
+
+We have used the additional space to introduce a new section (Section~6 of the submission) that discusses the application of Sublime to Misra-Gries, another widely used frequency estimation sketch.
+We identify the challenges of doing so and develop techniques to address them.
+We also introduce space-efficient mechanisms for improving the worst-case insertion times of Misra-Gries.
+Our proposed mechanisms require substantially less memory than prior techniques for the same purpose while achieving comparable performance improvements.
+We have evaluated our contributions on real-world data streams in a new evaluation subsection (Section~8.4 of the submission).
+Beyond these contributions, we have restructured the paper to describe the application of Sublime to Count-Min Sketch and Count Sketch in separate sections (Sections~4 and 5 of the submission, respectively).
+Within each of these sections, we have extended the analysis of Sublime's estimation error to include a discussion of sharper tail error bounds.
+Section~\ref{sec:overview} of this document summarizes our new contributions, and Section~\ref{sec:walkthrough} provides an overview of each section within the submission.
+
+\section{Summary of the New Content}\label{sec:overview}
+
+\textbf{Prevalence of Jagged Distributions.}
+The original Diva design provides a \emph{semi-robust} false positive
+rate~(FPR) guarantee, meaning it answers any range query with an FPR of at
+most~$\epsilon$ when the dataset follows a ``well-behaved'' (i.e., smooth)
+distribution. While many data distributions in practice are smooth (e.g.,
+uniform, normal, multi-modal, Zipfian, power-law), many data distributions
+particular to strings (e.g., natural language, email addresses, and URLs) are
+``jagged.'' The new material shows that no existing range filter adequately
+handles jagged data \mbox{distributions, despite their prevalence}.
+
+\textbf{Challenges of Jagged Distributions.}
+All existing range filters supporting variable-length keys truncate a prefix
+and a suffix from each key. Current variations of this technique fall short
+under jagged data distributions. This is because, when the distribution is
+jagged, the length of the longest common prefix of adjacent keys is jumpy. This
+makes it likely for two adjacent keys to have a significantly longer common
+prefix than their surrounding keys. Thus, the portions of these two keys
+retained by current filters are often \emph{identical}, reducing the filter's
+ability to differentiate keys and queries and worsening the FPR. In particular,
+we show that on email and URL datasets, this effect is pronounced enough to
+place the FPR of all range filters supporting variable-length keys above~40\%.
+
+\textbf{Diva++.}
+Section~4 of the submission introduces Diva++, a variant of Diva that addresses
+this shortcoming without incurring an additional memory overhead. Recall that
+Diva, after learning the dataset's distribution, inserts a key by truncating a
+prefix and a suffix from it to derive an infix. Diva++ extends Diva's
+semi-robust guarantee to jagged distributions by removing redundancies among
+the infixes of adjacent keys using two complementary techniques:
+
+\emph{(1)~Order-Preserving Entropy Encoding}.
+Diva++ entropy encodes the original keys before deriving their infixes. Doing
+so shortens common prefixes and flattens the data distribution, allowing more
+of each key's distinguishing information to survive into its infix. Crucially,
+Diva++ employs an \emph{order-preserving} entropy encoding scheme, which
+ensures the encoded keys retain their original lexicographic ordering. This
+enables answering range queries by encoding the endpoints and comparing them
+directly to the encoded infixes without decompression.
+
+\emph{(2)~Bit-Level Full Key Differentiation}.
+For the groups of adjacent infixes that remain identical after encoding, Diva++
+retains a single infix and reclaims the space of the duplicates. It repurposes
+this space to distinguish each key from the others by storing more bits from it
+within a compact binary trie. Diva++ ensures that this trie fits in the
+reclaimed space using a novel binary trie encoding scheme, dubbed \emph{BITR}.
+BITR is more space-efficient than prior succinct trie encoding schemes: it
+encodes both the topology and the trie's edge labels using two bits per node,
+whereas prior schemes encode only the topology of a binary trie using two bits
+per node.
+%We also show how to extend BITR to support dynamic updates.
+
+The extended submission demonstrates that these two techniques are
+complementary through an ablation study. It also evaluates Diva++ against all
+prior range filters, showing that it attains state-of-the-art FPRs under jagged
+data distributions.
+
+\textbf{A More Comprehensive Theoretical Analysis.}
+The extended submission strengthens the original paper’s theoretical
+contributions. We now formalize the distinction between two FPR notions:
+\emph{data-oblivious}, where the query is chosen without knowledge of the
+dataset, and \emph{data-aware}, where the query can be chosen with full
+knowledge of the dataset. We observe that the former notion is more relevant to
+real-world systems than the latter, since users typically choose a query
+without knowledge of the data and seek to gain information about the dataset
+using filters. We further observe that the known memory lower bound for range
+filters only applies to filters with a data-aware FPR. We then show that Diva
+and Diva++ provide a data-oblivious FPR guarantee, allowing them to bypass this
+lower bound and attain a superior memory vs. FPR trade-off. Finally, we show
+(with full proofs in the arXiv version of the paper) that one cannot improve
+upon Diva and Diva++'s data-oblivious FPR guarantee by proving new memory lower
+bounds.
+
+\iffalse
+	We also settle the question of whether one can do better than Diva or Diva++ by
+	proving two new lower bounds: (1)~no range filter can attain a better memory
+	vs. data-oblivious FPR trade-off than Diva or Diva++, and (2)~any range filter
+	providing a semi-robust guarantee that is also data-aware must have a memory
+	footprint proportional to the query length (which forces it to store the entire
+	dataset when the keys are variable-length).
+
+	Finally, we also consider the question of achieving a middle-ground solution
+	between data-aware and data-oblivious FPR guarantees. We show that answering
+	``short'' queries with a data-aware guarantee while answering all other queries
+	with a data-oblivious guarantee requires significantly more memory than Diva.
+	In particular, we show that combining a Memento filter instance with Diva
+	is a space-optimal middle-ground solution.
+\fi
+
+\textbf{Concurrency.}
+Section~4.5 of the submission adds concurrency support to both Diva and Diva++.
+We show how to use single-byte read-write locks in conjunction with crabbing
+techniques (releasing locks when they are no longer needed and when it is safe
+to do so) to reduce contention while maintaining a small memory footprint.
+Finally, we show that our mechanisms attain near-linear performance scaling
+with thread count.
+
+
+\section{Section-by-Section Walkthrough}\label{sec:walkthrough}
+We summarize the changes to each section of the submission.
+
+\textbf{Section 1: Introduction.}
+This section introduces the problem of range filtering and presents six goals
+an ideal range filter must meet. We revised the text to motivate and position
+Diva++ alongside Diva. It now explains why handling jagged distributions
+requires additional techniques for removing redundancies among infixes, and how
+Diva++ achieves this. We have also expanded the contribution list with three
+items: the BITR encoding, the new memory footprint lower bounds, and Diva++'s
+empirical evaluation.
+
+\textbf{Section 2: Problem Analysis.}
+This section analyzes prior art and shows that no existing filter satisfies all
+six range filtering goals. It now distinguishes robust and semi-robust FPR
+guarantees.
+
+\textbf{Section 3: Diva.}
+This section presents the original design of Diva, slightly modified for better
+readability and technical depth. Query processing now appears immediately after
+the description of Infix Stores, and the subsection on dynamicity now discusses
+the techniques in greater depth.
+
+\textbf{Section 4: Diva++.}
+This new section is the extension's focus. It describes how jagged
+distributions introduce identical infixes and addresses the issue by developing
+Diva++ across four subsections.
+
+\textbf{Section 5: Theoretical Analysis and Results.}
+This section mathematically analyzes the FPR, memory footprint, and performance
+of both Diva and Diva++. It now distinguishes between data-oblivious and
+data-aware FPR notions discussed in Section~1 of this document, and presents
+the relevant new lower bounds.
+
+\textbf{Section 6: Evaluation.}
+This section evaluates both Diva and Diva++ against all previous range filters
+under both static and dynamic workloads. We also conduct end-to-end experiments
+on top of WiredTiger, a B-Tree-based key-value store. One experiment has
+undergone significant changes beyond just including Diva++ as a baseline, and
+another is new (we have removed Experiment~2 of the original Diva paper to make
+room for these two experiments):
+
+\emph{Experiment 2 (String FPR vs. Memory Trade-off)} has been expanded to
+emphasize jagged data distributions. Alongside the synthetic \textsc{Normal}
+dataset and \textsc{EnWiki} English words dataset used previously, it now
+includes two additional jagged datasets: \textsc{Emails} and \textsc{URLs}. We
+also conduct an ablation study that benchmarks each of Diva++'s two techniques
+in isolation, demonstrating that they are complementary.
+
+\emph{Experiment 6 (Concurrency)} is new. It measures how insertion and query
+throughput scale with the number of threads for both Diva and Diva++. It shows
+that the low lock contention resulting from protecting each Infix Store
+separately enables near-linear performance scaling for both filters.
+
+\textbf{Section 7: Conclusion.}
+Summarizes the paper's results.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{sublime}
+
+\end{document}
